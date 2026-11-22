@@ -12,8 +12,10 @@
 	<Content Include="Resources\**\*">
 	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 	</Content>
-	<InternalsVisibleTo Include="Conduit.Engine.Tests"/>
+	<InternalsVisibleTo Include="Conduit.Engine.Tests" />
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.EventLog" Version="11.0.0" />
     <PackageReference Include="Silk.NET.Input" Version="2.23.0" />
     <PackageReference Include="Silk.NET.Maths" Version="2.23.0" />
     <PackageReference Include="Silk.NET.OpenGL" Version="2.23.0" />
@@ -22,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Properties\" />
+    <Folder Include="Mathematics\Physics\" />
     <Folder Include="Resources\Defaults\Materials\" />
   </ItemGroup>
 

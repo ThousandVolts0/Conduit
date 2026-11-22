@@ -52,8 +52,8 @@ namespace Conduit.Engine.Rendering
             Transform? entityTransform = renderer.Entity.GetComponent<Transform>();
             Transform? cameraTransform = camera.Entity.GetComponent<Transform>();
 
-            Mesh mesh = renderer.Renderable.Mesh;
-            Material material = renderer.Renderable.Material ?? _resources.Defaults.Materials.Unlit; // Fallback to default material if none specified
+            Mesh mesh = renderer.Mesh;
+            Material material = renderer.Material ?? _resources.Defaults.Materials.Unlit; // Fallback to default material if none specified
 
             Matrix4x4 model = entityTransform?.GetModelMatrix() ?? Matrix4x4.Identity;
             Matrix4x4 view = camera.GetViewMatrix(cameraTransform);
@@ -63,7 +63,7 @@ namespace Conduit.Engine.Rendering
             _graphicsDevice.Draw(mesh, material, info);
         }
 
-        private Size GetWindowSize() => new Size(_window.Size.X, _window.Size.Y);
+        private Vector2Int GetWindowSize() => (Vector2Int)_window.Size;
 
         private void UpdateViewport(Camera camera)
         {

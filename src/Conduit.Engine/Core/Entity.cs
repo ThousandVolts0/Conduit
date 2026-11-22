@@ -105,6 +105,14 @@ namespace Conduit.Engine.Core
         public IReadOnlyList<T> GetComponentsOfType<T>() where T : Component => _components.Where(c => c.GetType() == typeof(T)).Cast<T>().ToList();
 
         /// <summary>
+        /// Gets a new <see cref="IReadOnlyList{T}"/> containing all components attached to this entity whose runtime type derives from <typeparamref name="T"/>
+        /// </summary> 
+        /// <typeparam name="T">The component type to search for</typeparam>
+        /// <returns>A new <see cref="IReadOnlyList{T}"/> of components deriving from type <typeparamref name="T"/> or an empty list if none are found</returns>
+        public IReadOnlyList<T> GetComponentsOfDerivedType<T>() where T : Component => _components.OfType<T>().ToList();
+
+
+        /// <summary>
         /// Gets a read-only list of all components attached to this entity
         /// </summary>
         /// <returns>A <see cref="IReadOnlyList{Component}"/> containing all attached components</returns>

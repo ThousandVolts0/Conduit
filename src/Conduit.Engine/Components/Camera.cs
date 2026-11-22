@@ -1,5 +1,6 @@
 ﻿using System.Drawing;
 using System.Numerics;
+using Conduit.Engine.Mathematics;
 using Conduit.Engine.Rendering.Viewports;
 
 namespace Conduit.Engine.Components
@@ -12,7 +13,7 @@ namespace Conduit.Engine.Components
 
         public NormalizedViewport ViewRectangle { get; set; } = NormalizedViewport.FullScreen;
 
-        public Matrix4x4 GetProjectionMatrix(Size windowSize)
+        internal Matrix4x4 GetProjectionMatrix(Vector2Int windowSize)
         {
             Viewport view = ViewRectangle * windowSize;
             float aspectRatio = (float)view.Width / view.Height;
@@ -24,7 +25,7 @@ namespace Conduit.Engine.Components
             return Matrix4x4.CreateOrthographicOffCenter(left, right, bottom, top, NearPlane, FarPlane);
         }
 
-        public Matrix4x4 GetViewMatrix(Transform? transform = null)
+        internal Matrix4x4 GetViewMatrix(Transform? transform = null)
         {
             if (transform == null)
                 return Matrix4x4.Identity;

@@ -1,4 +1,5 @@
-﻿using System.Drawing;
+﻿using Conduit.Engine.Mathematics;
+using System.Drawing;
 namespace Conduit.Engine.Rendering.Viewports
 {
     // Represents a rectangular part of the screen using normalized coordinates (0.0 to 1.0) for X and Y, and width and height as fractions of the total screen size.
@@ -19,13 +20,13 @@ namespace Conduit.Engine.Rendering.Viewports
         }
 
         public static NormalizedViewport FullScreen => new NormalizedViewport(0f, 0f, 1f, 1f);
-        public static Viewport operator *(NormalizedViewport viewport, Size size)
+        public static Viewport operator *(NormalizedViewport viewport, Vector2Int size)
         {
             return new Viewport(
-                viewport.X * size.Width,
-                viewport.Y * size.Height,
-                viewport.Width * size.Width,
-                viewport.Height * size.Height
+                viewport.X * size.X,
+                viewport.Y * size.Y,
+                viewport.Width * size.X,
+                viewport.Height * size.Y
             );
         }
     }

@@ -4,10 +4,11 @@ namespace Conduit.Engine.Core
 {
     public class SceneManager : IDisposable
     {
-        private readonly Dictionary<string, Scene> _registeredScenes = new();
+        public event Action<Scene>? OnSceneActivated;
+        public event Action<Scene>? OnSceneDeactivated;
         public Scene? ActiveScene { get; private set; }
-        public event Action<Scene>? SceneActivated;
-        public event Action<Scene>? SceneDeactivated;
+
+        private readonly Dictionary<string, Scene> _registeredScenes = new();
 
         private readonly ILogger<SceneManager> _logger;
         public SceneManager(ILogger<SceneManager> logger)
@@ -36,17 +37,20 @@ namespace Conduit.Engine.Core
             _logger.LogDebug($"Scene '{name}' unregistered.");
         }
 
-        public void SetSceneActive(string name)
+        public void SetActiveScene(string name, SceneTransitionType transitionType = SceneTransitionType.Reset)
         {
             if (!_registeredScenes.TryGetValue(name, out Scene? scene))
                 throw new InvalidOperationException($"Scene '{name}' is not registered.");
 
+            if (transitionType == SceneTransitionType.Reset)
+                ActiveScene?.Reset();
+
             if (ActiveScene != null)
-                SceneDeactivated?.Invoke(ActiveScene);
+                OnSceneDeactivated?.Invoke(ActiveScene);
 
             ActiveScene = scene;
 
-            SceneActivated?.Invoke(ActiveScene);
+            OnSceneActivated?.Invoke(ActiveScene);
         }
 
         public void Dispose()
@@ -59,8 +63,14 @@ namespace Conduit.Engine.Core
 
             _registeredScenes.Clear();
             ActiveScene = null;
-            SceneActivated = null; // Unsubscribe event handlers
-            SceneDeactivated = null; // Unsubscribe event handlers
+            OnSceneActivated = null; // Unsubscribe event handlers
+            OnSceneDeactivated = null; // Unsubscribe event handlers
         }
+    }
+
+    public enum SceneTransitionType
+    {
+        Reset,
+        KeepContents
     }
 }

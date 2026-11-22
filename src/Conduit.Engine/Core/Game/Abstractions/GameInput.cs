@@ -8,15 +8,24 @@ namespace Conduit.Engine.Core.Game.Abstractions
     {
         public event Action<Key>? OnKeyDown;
         public event Action<Key>? OnKeyUp;
-
         public event Action<MouseButton>? OnMouseDown;
         public event Action<MouseButton>? OnMouseUp;
         public event Action<Vector2>? OnMouseMove;
 
-        public bool IsKeyPressed(Key key) => _activeKeyboard?.IsKeyPressed(key) ?? false;
-        public bool IsMouseButtonDown(MouseButton button) => _activeMouse?.IsButtonPressed(button) ?? false;
+        public bool GetKeyDown(Key key) => _currentKeys.Contains(key) && !_previousKeys.Contains(key);
+        public bool GetKeyUp(Key key) => _previousKeys.Contains(key) && !_currentKeys.Contains(key);
+        public bool GetKey(Key key) => _currentKeys.Contains(key);
+
+        public bool GetMouseButton(MouseButton button) => _activeMouse?.IsButtonPressed(button) ?? false;
+        public bool GetMouseButtonDown(MouseButton button) => _currentMouseButtons.Contains(button) && !_previousMouseButtons.Contains(button);
+        public bool GetMouseButtonUp(MouseButton button) => _previousMouseButtons.Contains(button) && !_currentMouseButtons.Contains(button);
 
         public Vector2 MousePosition => _activeMouse != null ? (Vector2)_activeMouse.Position : Vector2.Zero;
+
+        private readonly HashSet<Key> _currentKeys = new();
+        private readonly HashSet<Key> _previousKeys = new();
+        private readonly HashSet<MouseButton> _currentMouseButtons = new();
+        private readonly HashSet<MouseButton> _previousMouseButtons = new();
 
         private readonly IInputContext _context;
         private readonly ILogger<GameInput> _logger;
@@ -37,6 +46,24 @@ namespace Conduit.Engine.Core.Game.Abstractions
 
             if (_activeMouse == null)
                 _logger.LogWarning("No mouse device connected on startup");
+            
+            OnKeyDown += (x) => _currentKeys.Add(x);
+            OnKeyUp += (x) => _currentKeys.Remove(x);
+
+            OnMouseDown += (x) => _currentMouseButtons.Add(x);
+            OnMouseUp += (x) => _previousMouseButtons.Remove(x);
+        }
+
+        internal void UpdatePreviousState()
+        {
+            _previousKeys.Clear();
+            _previousMouseButtons.Clear();
+
+            foreach (var item in _currentKeys)
+                _previousKeys.Add(item);
+
+            foreach (var item in _currentMouseButtons)
+                _previousMouseButtons.Add(item);
         }
 
         private void HandleDeviceConnectionChanged(IInputDevice device, bool status)

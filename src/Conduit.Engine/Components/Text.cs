@@ -1,6 +1,6 @@
 ﻿namespace Conduit.Engine.Components
 {
-    public sealed class TextLabel : Component
+    public sealed class Text : Component
     {
     }
 }

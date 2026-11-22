@@ -1,12 +1,15 @@
-﻿using Conduit.Engine.Content;
+﻿using Conduit.Engine.Attributes;
+using Conduit.Engine.Content;
 using Conduit.Engine.Core.Game.Abstractions;
 using Conduit.Engine.Graphics;
 using Conduit.Engine.Rendering;
 using Microsoft.Extensions.Logging;
+using Silk.NET.GLFW;
 using Silk.NET.Input;
 using Silk.NET.Maths;
 using Silk.NET.Windowing;
 using System.Drawing;
+using System.Reflection;
 
 namespace Conduit.Engine.Core.Game
 {
@@ -14,39 +17,16 @@ namespace Conduit.Engine.Core.Game
     {
         public GameSettings Settings { get; }
         public GameState State { get; private set; } = GameState.Created;
-        
-        private readonly IWindow _window;
-        private readonly RenderPipeline _renderPipeline;
-        private readonly IGraphicsDevice _graphicsDevice;
-        private readonly ILoggerFactory _loggerFactory;
-        private readonly IResourceProvider _resources;
-        private readonly SceneManager _scenes;
-        private readonly ILogger<Game> _logger;
-        private readonly string _startSceneId;
 
-        private IInputContext? _input = null;
+        private readonly GameRuntime _runtime;
+        private readonly ILogger<Game> _logger;
         private GameContext? _context = null;
 
-        internal Game(
-            GameSettings settings,
-            IWindow window,
-            SceneManager scenes,
-            IResourceProvider resources,
-            RenderPipeline renderPipeline,
-            IGraphicsDevice graphicsDevice,
-            ILoggerFactory loggerFactory,
-            string startSceneId)
+        internal Game(GameSettings settings, GameRuntime runtime)
         {
             Settings = settings;
-
-            _scenes = scenes;
-            _resources = resources;
-            _window = window;
-            _renderPipeline = renderPipeline;
-            _graphicsDevice = graphicsDevice;
-            _loggerFactory = loggerFactory;
-            _logger = _loggerFactory.CreateLogger<Game>();
-            _startSceneId = startSceneId;
+            _runtime = runtime;
+            _logger = _runtime.LoggerFactory.CreateLogger<Game>();
         }
 
         public void Run()
@@ -54,62 +34,97 @@ namespace Conduit.Engine.Core.Game
             if (State != GameState.Created) 
                 throw new InvalidOperationException("Game has already been started");
 
-            _window.Load += OnLoad;
-            _window.Update += OnUpdate;
-            _window.Render += OnRender;
-            _window.Closing += OnClosing;
-            _window.Resize += OnResize;
+            _runtime.Window.Load += OnInitialize;
+            _runtime.Window.Update += (dt) => OnUpdate((float)dt);
+            _runtime.Window.Render += (dt) => OnRender((float)dt);
+            _runtime.Window.Closing += OnClosing;
+            _runtime.Window.Resize += OnResize;
 
-            _window.Run();
-            _window.Dispose();
+            _runtime.Window.Run();
+            _runtime.Window.Dispose();
         }
 
-        private void OnLoad()
+        private void OnInitialize()
         {
             State = GameState.Loading;
 
-            _input = _window.CreateInput();
+            ArgumentNullException.ThrowIfNull(_runtime.SceneManager.ActiveScene);
 
-            GameInput inputApi = new GameInput(_input, _loggerFactory.CreateLogger<GameInput>());
-            GameWindow windowApi = new GameWindow(_window, _loggerFactory.CreateLogger<GameWindow>());
+            _runtime.Initialize();
+
+            GameInput inputApi = new GameInput(_runtime.Input!, _runtime.LoggerFactory.CreateLogger<GameInput>());
+            GameWindow windowApi = new GameWindow(_runtime.Window, _runtime.LoggerFactory.CreateLogger<GameWindow>());
 
             _context = new GameContext(
                 _logger,
-                _scenes,
-                _resources,
+                _runtime.SceneManager,
+                _runtime.Resources,
                 inputApi,
                 windowApi);
 
-            _graphicsDevice.Initialize(_window);
-            _graphicsDevice.SetClearColor(Color.CornflowerBlue);
-            _resources.InitializeDefaults();
+            _runtime.SceneManager.OnSceneActivated += LoadScene;
+            _runtime.SceneManager.OnSceneDeactivated += UnloadScene;
 
-            _scenes.SceneActivated += LoadScene;
-            _scenes.SceneDeactivated += scene => scene.Deactivate(_context);
-
-            _scenes.SetSceneActive(_startSceneId);
+            LoadScene(_runtime.SceneManager.ActiveScene);
 
             State = GameState.Running;
         }
 
         private void LoadScene(Scene scene)
         {
-            if (_context == null)
-                throw new InvalidOperationException("Trying to load scene without initialized game context");
+            scene.Initialize(_context!); // Silently fails if already initialized
+            scene.Activate(_context!);
 
-            scene.Initialize(_context); // Silently fails if already initialized
-            scene.Activate(_context);
+            _runtime.BehaviourRegistry.SetScene(scene);
+            _runtime.BehaviourDispatcher.Start();
         }
 
-        private void OnUpdate(double dt)
+        private void UnloadScene(Scene scene)
         {
+            scene.Deactivate(_context!);
         }
 
-        private void OnRender(double dt)
+        private float _tickElapsed = 0f;
+        private float _fpsElapsed = 0f;
+        private int _frameCount = 0;
+        private void OnUpdate(float deltaTime)
         {
-            _graphicsDevice.Clear();
-            if (_scenes.ActiveScene != null)
-                _renderPipeline.Render(_scenes.ActiveScene);
+            _runtime.BehaviourDispatcher.Update(deltaTime);
+
+            _tickElapsed += MathF.Min(deltaTime, 0.25f);
+            float fixedStep = 1f / Settings.TickRate;
+
+            while (_tickElapsed >= fixedStep)
+            {
+                OnTick(fixedStep);
+                _tickElapsed -= fixedStep;
+            }
+
+            _frameCount++;
+            _fpsElapsed += deltaTime;
+
+            if (_fpsElapsed >= 1.0)
+            {
+                _context!.Window.UpdateFPS(_frameCount / _fpsElapsed);
+                _frameCount = 0;
+                _fpsElapsed = 0;
+            }
+
+            _context!.Input.UpdatePreviousState();
+        }
+
+        private void OnTick(float fixedDeltaTime)
+        {
+            _runtime.BehaviourDispatcher.Tick(fixedDeltaTime);
+        }
+
+        private void OnRender(float dt)
+        {
+            _runtime.GraphicsDevice.Clear();
+
+            Scene? activeScene = _runtime.SceneManager.ActiveScene;
+            if (activeScene != null)
+                _runtime.RenderPipeline.Render(activeScene);
         }
 
         private void OnClosing()
@@ -129,16 +144,10 @@ namespace Conduit.Engine.Core.Game
 
             State = GameState.Disposed;
 
-            _loggerFactory.Dispose();
-
             _context?.Input.Dispose();
             _context?.Window.Dispose();
 
-            _resources.Dispose();
-            _graphicsDevice.Dispose();
-
-            _scenes.Dispose();
-            _input?.Dispose();
+            _runtime.Dispose();
         }
     }
 

@@ -53,8 +53,6 @@ namespace Conduit.Engine.Graphics
 
         public void Draw(Mesh mesh, Material material, RenderInfo info)
         {
-            _logger.LogDebug("Drawing mesh: {Mesh} with material {Material}", mesh.GetType().Name, material.GetType().Name);
-
             GPUMesh gpuMesh = _loadedMeshes.ContainsKey(mesh) ? _loadedMeshes[mesh] : LoadMesh(mesh);
             IShader shader = material.Shader;
 
@@ -137,7 +135,11 @@ namespace Conduit.Engine.Graphics
             _gl.Viewport((int)view.X, (int)view.Y, (uint)view.Width, (uint)view.Height);
         }
 
-        public void Initialize(IWindow window) => _gl = window.CreateOpenGL();
+        public void Initialize(IWindow window)
+        {
+            _gl = window.CreateOpenGL();
+            _gl.Enable(EnableCap.Multisample); // Enable anti-aliasing
+        }
         public void Clear() => _gl.Clear(ClearBufferMask.ColorBufferBit);
         public void SetClearColor(Color color) => _gl.ClearColor(color);
 

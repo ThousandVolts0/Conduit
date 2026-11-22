@@ -26,7 +26,16 @@ namespace Conduit.Engine.Core
             if (_isInitialized) return; // Prevent re-initialization
 
             OnInitialize(ctx);
+            foreach (Behaviour behaviour in GetComponentsOfDerivedTypeInEntities<Behaviour>())
+                behaviour.InitializeContext(ctx);
+
             _isInitialized = true;
+        }
+
+        internal void Reset()
+        {
+            _isInitialized = false;
+            ClearEntities();
         }
 
         internal void Activate(GameContext ctx) => OnActivate(ctx);
@@ -51,7 +60,21 @@ namespace Conduit.Engine.Core
             return components.AsReadOnly();
         }
 
-        public void AddEntity(Entity entity) => _entities.Add(_nextEntityId++, entity);
+        public IReadOnlyList<T> GetComponentsOfDerivedTypeInEntities<T>() where T : Component
+        {
+            List<T> components = new();
+            foreach (Entity entity in GetEntities())
+                components.AddRange(entity.GetComponentsOfDerivedType<T>());
+            return components.AsReadOnly();
+        }
+
+        public void AddEntity(Entity entity)
+        {
+            if (_entities.ContainsValue(entity))
+                throw new InvalidOperationException("Cannot add same entity to scene twice");
+
+            _entities.Add(_nextEntityId++, entity);
+        }
 
         public void RemoveEntity(Entity entity) => _entities.Remove(_entities.First(e => e.Value == entity).Key);
 

@@ -5,6 +5,8 @@ using System.Numerics;
 using TextureWrapMode = Conduit.Engine.Graphics.Textures.TextureWrapMode;
 using TextureFilterMode = Conduit.Engine.Graphics.Textures.TextureFilterMode;
 using System.Diagnostics;
+using Conduit.Engine.Mathematics;
+using Vector2 = Conduit.Engine.Mathematics.Vector2;
 
 namespace Conduit.Engine.Graphics.Shaders
 {
@@ -51,13 +53,13 @@ namespace Conduit.Engine.Graphics.Shaders
                     _gl.Uniform1(GetUniformLocation(name), b ? 1 : 0);
                     break;
                 case Vector2 v2:
-                    _gl.Uniform2(GetUniformLocation(name), v2);
+                    _gl.Uniform2(GetUniformLocation(name), new System.Numerics.Vector2(v2.X, v2.Y));
                     break;
                 case Vector3 v3:
                     _gl.Uniform3(GetUniformLocation(name), v3);
                     break;
-                case Vector4 v4:
-                    _gl.Uniform4(GetUniformLocation(name), v4);
+                case Color col:
+                    _gl.Uniform4(GetUniformLocation(name), new Vector4(col.R, col.G, col.B, col.A));
                     break;
                 case ITexture t:
                     _gl.ActiveTexture(TextureUnit.Texture0);

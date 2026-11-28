@@ -1,6 +1,7 @@
 ﻿using Conduit.Engine.Content;
 using Conduit.Engine.Graphics.Shaders;
 using Conduit.Engine.Graphics.Textures;
+using Conduit.Engine.Mathematics;
 using System.Numerics;
 
 namespace Conduit.Engine.Graphics.Materials
@@ -10,11 +11,11 @@ namespace Conduit.Engine.Graphics.Materials
         public UnlitMaterial(IShader shader) : base(shader) { }
         public UnlitMaterial(IShader shader, Dictionary<string, object> properties) : base(shader, properties) { }
 
-        public override UnlitMaterial Clone() => new UnlitMaterial(Shader, _properties);
+        public override UnlitMaterial Clone() => new UnlitMaterial(Shader, new(_properties));
 
-        public Vector4 Color
+        public Color Color
         {
-            get => TryGetProperty("u_Color", out Vector4 color) ? color : default;
+            get => TryGetProperty("u_Color", out Color color) ? color : default;
             set => SetProperty("u_Color", value);
         }
 

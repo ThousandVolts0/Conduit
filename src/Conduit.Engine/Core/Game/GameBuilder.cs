@@ -59,10 +59,49 @@ namespace Conduit.Engine.Core.Game
         public Game Build()
         {
             ArgumentNullException.ThrowIfNullOrWhiteSpace(_context.StartSceneId);
+            ArgumentOutOfRangeException.ThrowIfZero(_context.Scenes.Count);
 
-            GameRuntime runtime = GameRuntimeFactory.CreateDefault(_settings, _context);
-            Game game = new(_settings, runtime);
+            IWindow window = CreateWindow();
+            GameRuntime runtime = GameRuntimeFactory.CreateDefault(window, _settings, _context);
+            Game game = new(window, _settings, runtime);
             return game;
+        }
+        
+        private IWindow CreateWindow()
+        {
+            IWindow window = Window.Create(CreateWindowOptions(_settings));
+            IMonitor? monitor = window.Monitor ?? Silk.NET.Windowing.Monitor.GetMainMonitor(window);
+
+            if (_settings.WindowMode == WindowMode.BorderlessFullscreen)
+                window.Size = new Vector2D<int>(monitor.Bounds.Size.X, monitor.Bounds.Size.Y - 1);  // subtract 1 px vertically to break independent flip promotion for borderless
+
+            window.Center(monitor);
+            return window;
+        }
+
+        private static WindowOptions CreateWindowOptions(GameSettings settings)
+        {
+            return WindowOptions.Default with
+            {
+                Title = settings.Title,
+                VSync = settings.UseVSync,
+                FramesPerSecond = settings.UseVSync ? 0 : settings.TargetFrameRate,
+
+                Size = (Vector2D<int>)settings.Resolution,
+                WindowBorder = settings.WindowMode switch
+                {
+                    WindowMode.Windowed => WindowBorder.Resizable,
+                    WindowMode.BorderlessFullscreen => WindowBorder.Hidden,
+                    WindowMode.BorderlessWindowed => WindowBorder.Hidden,
+                    _ => default
+                },
+                WindowState = settings.WindowMode switch
+                {
+                    WindowMode.ExclusiveFullscreen => WindowState.Fullscreen,
+                    _ => default
+                },
+                Samples = settings.MSAASamples
+            };
         }
     }
 }

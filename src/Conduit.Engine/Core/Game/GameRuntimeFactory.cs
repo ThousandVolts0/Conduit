@@ -5,6 +5,7 @@ using Conduit.Engine.Graphics;
 using Conduit.Engine.Graphics.Materials;
 using Conduit.Engine.Graphics.Shaders;
 using Conduit.Engine.Graphics.Textures;
+using Conduit.Engine.Physics;
 using Conduit.Engine.Rendering;
 using Microsoft.Extensions.Logging;
 using Silk.NET.Maths;
@@ -18,16 +19,8 @@ namespace Conduit.Engine.Core.Game
 {
     internal class GameRuntimeFactory
     {
-        internal static GameRuntime CreateDefault(GameSettings settings, GameBuilderContext context)
+        internal static GameRuntime CreateDefault(IWindow window, GameSettings settings, GameBuilderContext context)
         {
-            IWindow window = Window.Create(CreateWindowOptions(settings));
-            IMonitor? monitor = window.Monitor ?? Silk.NET.Windowing.Monitor.GetMainMonitor(window);
-
-            if (settings.WindowMode == WindowMode.BorderlessFullscreen)
-                window.Size = new Vector2D<int>(monitor.Bounds.Size.X, monitor.Bounds.Size.Y - 1);  // subtract 1 px vertically to break independent flip promotion for borderless
-
-            window.Center(monitor);
-
             ILoggerFactory loggerFactory = LoggerFactory.Create(CreateLoggingConfig(settings));
 
             ILogger<OpenGLGraphicsDevice> graphicsLogger = loggerFactory.CreateLogger<OpenGLGraphicsDevice>();
@@ -45,7 +38,7 @@ namespace Conduit.Engine.Core.Game
             };
 
             IResourceProvider resources = new Resources(_resourceLoaders);
-            RenderPipeline renderPipeline = new(graphicsDevice, window, renderPipelineLogger, resources);
+            RenderPipeline renderPipeline = new(graphicsDevice, window, renderPipelineLogger, resources, settings);
             SceneManager sceneManager = new(sceneLogger);
 
             BehaviourRegistry behaviourRegistry = new();
@@ -54,42 +47,23 @@ namespace Conduit.Engine.Core.Game
             foreach (var kvp in context.Scenes)
                 sceneManager.RegisterScene(kvp.Value, kvp.Key);
 
-            sceneManager.SetActiveScene(context.StartSceneId);
+            sceneManager.ChangeScene(context.StartSceneId);
+
+            BodyIntegrator integrator = new(loggerFactory.CreateLogger<BodyIntegrator>());
+            ContactGenerator generator = new(loggerFactory.CreateLogger<ContactGenerator>());
+            ContactResolver resolver = new(loggerFactory.CreateLogger<ContactResolver>());
+
+            PhysicsEngine physics = new(integrator, generator, resolver);
 
             return new GameRuntime(
-                window,
                 sceneManager,
                 resources,
                 renderPipeline,
                 graphicsDevice,
                 loggerFactory,
                 behaviourRegistry,
-                behaviourDispatcher);
-        }
-
-        private static WindowOptions CreateWindowOptions(GameSettings settings)
-        {
-            return WindowOptions.Default with
-            {
-                Title = settings.Title,
-                VSync = settings.UseVSync,
-                FramesPerSecond = settings.UseVSync ? 0 : settings.TargetFrameRate,
-
-                Size = (Vector2D<int>)settings.Resolution,
-                WindowBorder = settings.WindowMode switch
-                {
-                    WindowMode.Windowed => WindowBorder.Resizable,
-                    WindowMode.BorderlessFullscreen => WindowBorder.Hidden,
-                    WindowMode.BorderlessWindowed => WindowBorder.Hidden,
-                    _ => default
-                },
-                WindowState = settings.WindowMode switch
-                {
-                    WindowMode.ExclusiveFullscreen => WindowState.Fullscreen,
-                    _ => default
-                },
-                Samples = settings.MSAASamples
-            };
+                behaviourDispatcher,
+                physics);
         }
 
         private static Action<ILoggingBuilder> CreateLoggingConfig(GameSettings settings)

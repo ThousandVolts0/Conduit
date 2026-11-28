@@ -19,14 +19,24 @@ namespace Conduit.Engine.Rendering.Viewports
             Height = height;
         }
 
-        public static NormalizedViewport FullScreen => new NormalizedViewport(0f, 0f, 1f, 1f);
-        public static Viewport operator *(NormalizedViewport viewport, Vector2Int size)
+        public static NormalizedViewport Fullscreen => new NormalizedViewport(0f, 0f, 1f, 1f);
+        public static Viewport operator *(NormalizedViewport view, Vector2Int size)
         {
             return new Viewport(
-                viewport.X * size.X,
-                viewport.Y * size.Y,
-                viewport.Width * size.X,
-                viewport.Height * size.Y
+                view.X * size.X,
+                view.Y * size.Y,
+                view.Width * size.X,
+                view.Height * size.Y
+            );
+        }
+
+        public static Viewport operator * (NormalizedViewport normalizedView, Viewport view)
+        {
+            return new Viewport(
+                view.X + (view.Width * normalizedView.X),
+                view.Y + (view.Height * normalizedView.Y),
+                view.Width * normalizedView.Width,
+                view.Height * normalizedView.Height
             );
         }
     }

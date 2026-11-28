@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using static System.TimeZoneInfo;
 
 namespace Conduit.Engine.Core
 {
@@ -9,6 +10,7 @@ namespace Conduit.Engine.Core
         public Scene? ActiveScene { get; private set; }
 
         private readonly Dictionary<string, Scene> _registeredScenes = new();
+        private readonly Queue<SceneTransitionRequest> _queuedTransistions = new();
 
         private readonly ILogger<SceneManager> _logger;
         public SceneManager(ILogger<SceneManager> logger)
@@ -37,20 +39,29 @@ namespace Conduit.Engine.Core
             _logger.LogDebug($"Scene '{name}' unregistered.");
         }
 
-        public void SetActiveScene(string name, SceneTransitionType transitionType = SceneTransitionType.Reset)
+        internal void ProcessQueuedTransitions()
         {
-            if (!_registeredScenes.TryGetValue(name, out Scene? scene))
-                throw new InvalidOperationException($"Scene '{name}' is not registered.");
+            if (_queuedTransistions.Count == 0) return;
 
-            if (transitionType == SceneTransitionType.Reset)
-                ActiveScene?.Reset();
+            SceneTransitionRequest req = _queuedTransistions.Dequeue();
 
             if (ActiveScene != null)
                 OnSceneDeactivated?.Invoke(ActiveScene);
 
-            ActiveScene = scene;
+            if (req.Type == SceneTransitionType.Reset)
+                ActiveScene?.Reset();
+
+            ActiveScene = req.Target;
 
             OnSceneActivated?.Invoke(ActiveScene);
+        }
+
+        public void ChangeScene(string name, SceneTransitionType transitionType = SceneTransitionType.Reset)
+        {
+            if (!_registeredScenes.TryGetValue(name, out Scene? scene))
+                throw new InvalidOperationException($"Scene '{name}' is not registered.");
+
+            _queuedTransistions.Enqueue(new SceneTransitionRequest(scene, transitionType));
         }
 
         public void Dispose()
@@ -67,6 +78,8 @@ namespace Conduit.Engine.Core
             OnSceneDeactivated = null; // Unsubscribe event handlers
         }
     }
+
+    public record SceneTransitionRequest(Scene Target, SceneTransitionType Type);
 
     public enum SceneTransitionType
     {

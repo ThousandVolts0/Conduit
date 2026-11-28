@@ -14,7 +14,8 @@ namespace Conduit.Engine.Components
         private Vector2 _scale = Vector2.One;
         public ref Vector2 Scale => ref _scale;
 
-        public float Rotation { get; set; } = 0f;
+        private float _rot = 0f;
+        public ref float Rotation => ref _rot;
 
         public Transform(Vector2 position, Vector2 scale, float rotation)
         {

@@ -1,6 +1,7 @@
 ﻿using Conduit.Engine.Components;
 using Conduit.Engine.Content;
 using Conduit.Engine.Core;
+using Conduit.Engine.Core.Game;
 using Conduit.Engine.Graphics;
 using Conduit.Engine.Graphics.Materials;
 using Conduit.Engine.Mathematics;
@@ -20,13 +21,16 @@ namespace Conduit.Engine.Rendering
         private readonly IWindow _window;
         private readonly IResourceProvider _resources;
         private readonly ILogger<RenderPipeline> _logger;
+        private readonly GameSettings _settings;
 
         public RenderPipeline(
             IGraphicsDevice graphicsDevice, 
             IWindow window,
             ILogger<RenderPipeline> logger,
-            IResourceProvider resources)
+            IResourceProvider resources,
+            GameSettings settings)
         {
+            _settings = settings;
             _graphicsDevice = graphicsDevice;
             _window = window;
             _logger = logger;
@@ -65,9 +69,34 @@ namespace Conduit.Engine.Rendering
 
         private Vector2Int GetWindowSize() => (Vector2Int)_window.Size;
 
+        private Viewport CalculateViewport(Camera camera)
+        {
+            Vector2Int windowSize = GetWindowSize();
+
+            if (windowSize.X == 0 || windowSize.Y == 0)
+                return camera.ViewRectangle * windowSize;
+
+            if (_settings.TargetAspectRatio == AspectRatio.Free)
+                return camera.ViewRectangle * windowSize;
+
+            float windowAspect = (float)windowSize.X / windowSize.Y;
+            float targetAspect = (float)_settings.TargetAspectRatio.Width / _settings.TargetAspectRatio.Height;
+
+            float width = windowSize.X;
+            float height = windowSize.Y;
+
+            width = windowAspect > targetAspect ? height * targetAspect : width; // Pillarbox
+            height = windowAspect < targetAspect ? width / targetAspect : height; // Letterbox
+
+            float x = (windowSize.X - width) / 2f;
+            float y = (windowSize.Y - height) / 2f;
+
+            return camera.ViewRectangle * new Viewport(x, y, width, height);
+        }
+
         private void UpdateViewport(Camera camera)
         {
-            Viewport newViewport = camera.ViewRectangle * GetWindowSize();
+            Viewport newViewport = CalculateViewport(camera);
             _graphicsDevice.SetViewport(newViewport);
         }
     }

@@ -57,7 +57,8 @@
             if (hex.StartsWith('#'))
                 hex = hex.Substring("#".Length);
 
-            if (hex.Length != 6 && hex.Length != 8) throw new FormatException("Invalid hex format");
+            if (hex.Length != 6 && hex.Length != 8) 
+                throw new FormatException("Invalid hex format");
 
             float r = Convert.ToByte(hex.Substring(0, 2), 16) / 255f;
             float g = Convert.ToByte(hex.Substring(2, 2), 16) / 255f;

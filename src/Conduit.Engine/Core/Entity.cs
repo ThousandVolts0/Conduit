@@ -84,6 +84,13 @@ namespace Conduit.Engine.Core
         public bool HasComponent<T>() where T : Component => _components.Any(c => c.GetType() == typeof(T));
 
         /// <summary>
+        /// Determines whether this entity has a <see cref="Component"/> whose runtime type derives from <typeparamref name="T"/>
+        /// </summary>
+        /// <typeparam name="T">The <see cref="Component"/> type to check for</typeparam>
+        /// <returns>A <see langword="bool"/> representing whether this entity has a <see cref="Component"/> of whose type derives from <typeparamref name="T"/></returns>
+        public bool HasDerivedComponent<T>() where T : Component => _components.OfType<T>().Any();
+
+        /// <summary>
         /// Determines whether this entity has a <see cref="Component"/> whose runtime type exactly matches <paramref name="type"/>
         /// </summary>
         /// <param name="type">The <see cref="Component"/> type to check for</param>
@@ -96,6 +103,13 @@ namespace Conduit.Engine.Core
         /// <typeparam name="T">The <see cref="Component"/> type to search for</typeparam>
         /// <returns>The <see cref="Component"/> of type <typeparamref name="T"/> or <see langword="null"></see> if none exists</returns>
         public T? GetComponent<T>() where T : Component => (T?)_components.FirstOrDefault(c => c.GetType() == typeof(T));
+
+        /// <summary>
+        /// Gets the <see cref="Component"/> whose runtime type derives from <typeparamref name="T"/>
+        /// </summary>
+        /// <typeparam name="T">The <see cref="Component"/> type to search for</typeparam>
+        /// <returns>The <see cref="Component"/> whose type derives from <typeparamref name="T"/> or <see langword="null"></see> if none exists</returns>
+        public T? GetDerivedComponent<T>() where T : Component => (T?)_components.FirstOrDefault(c => c is T);
 
         /// <summary>
         /// Gets a new <see cref="IReadOnlyList{T}"/> containing all components attached to this entity whose runtime type exactly matches <typeparamref name="T"/>

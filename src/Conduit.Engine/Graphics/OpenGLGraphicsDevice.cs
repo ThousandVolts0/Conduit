@@ -139,21 +139,12 @@ namespace Conduit.Engine.Graphics
         {
             _gl = window.CreateOpenGL();
             _gl.Enable(EnableCap.Multisample); // Enable anti-aliasing
+            _gl.Enable(EnableCap.Blend); // Enable transparency
+            _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
         }
+
         public void Clear() => _gl.Clear(ClearBufferMask.ColorBufferBit);
         public void SetClearColor(Color color) => _gl.ClearColor(color);
-
-        public void Dispose()
-        {
-            foreach (GPUMesh mesh in _loadedMeshes.Values)
-            {
-                _gl.DeleteVertexArray(mesh.VAO);
-                _gl.DeleteBuffer(mesh.VBO);
-                _gl.DeleteBuffer(mesh.EBO);
-            }
-
-            _loadedMeshes.Clear();
-        }
 
         private uint CreateVAO()
         {
@@ -193,6 +184,18 @@ namespace Conduit.Engine.Graphics
             if (status != (int)GLEnum.True)
                 throw new Exception($"{type} shader failed to compile: " + _gl.GetShaderInfoLog(shader));
             return shader;
+        }
+
+        public void Dispose()
+        {
+            foreach (GPUMesh mesh in _loadedMeshes.Values)
+            {
+                _gl.DeleteVertexArray(mesh.VAO);
+                _gl.DeleteBuffer(mesh.VBO);
+                _gl.DeleteBuffer(mesh.EBO);
+            }
+
+            _loadedMeshes.Clear();
         }
     }
 }

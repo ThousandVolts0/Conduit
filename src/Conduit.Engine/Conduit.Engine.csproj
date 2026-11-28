@@ -24,7 +24,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Mathematics\Physics\" />
     <Folder Include="Resources\Defaults\Materials\" />
   </ItemGroup>
 

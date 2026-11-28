@@ -1,15 +1,9 @@
-﻿using Conduit.Engine.Attributes;
-using Conduit.Engine.Content;
+﻿using Conduit.Engine.Components;
 using Conduit.Engine.Core.Game.Abstractions;
-using Conduit.Engine.Graphics;
-using Conduit.Engine.Rendering;
+using Conduit.Engine.Mathematics;
+using Conduit.Engine.Physics;
 using Microsoft.Extensions.Logging;
-using Silk.NET.GLFW;
-using Silk.NET.Input;
-using Silk.NET.Maths;
 using Silk.NET.Windowing;
-using System.Drawing;
-using System.Reflection;
 
 namespace Conduit.Engine.Core.Game
 {
@@ -19,41 +13,53 @@ namespace Conduit.Engine.Core.Game
         public GameState State { get; private set; } = GameState.Created;
 
         private readonly GameRuntime _runtime;
+        private readonly IWindow _window;
         private readonly ILogger<Game> _logger;
-        private GameContext? _context = null;
 
-        internal Game(GameSettings settings, GameRuntime runtime)
+        private GameContext? _context = null;
+        private float _tickElapsed = 0f;
+        private float _fpsElapsed = 0f;
+        private int _frameCount = 0;
+
+        internal Game(IWindow window, GameSettings settings, GameRuntime runtime)
         {
             Settings = settings;
             _runtime = runtime;
+            _window = window;
             _logger = _runtime.LoggerFactory.CreateLogger<Game>();
         }
 
-        public void Run()
+        public void Start()
         {
             if (State != GameState.Created) 
-                throw new InvalidOperationException("Game has already been started");
+                throw new InvalidOperationException("Game must be in 'Created' state when running");
 
-            _runtime.Window.Load += OnInitialize;
-            _runtime.Window.Update += (dt) => OnUpdate((float)dt);
-            _runtime.Window.Render += (dt) => OnRender((float)dt);
-            _runtime.Window.Closing += OnClosing;
-            _runtime.Window.Resize += OnResize;
+            _window.Load += OnLoad;
+            _window.Closing += () => OnClose(false);
+            _window.Update += (dt) => OnUpdate((float)dt);
+            _window.Render += (dt) => OnRender((float)dt);
+            _window.Resize += (newSize) => OnResize((Vector2Int)newSize);
 
-            _runtime.Window.Run();
-            _runtime.Window.Dispose();
+            try
+            {
+                _window.Run();
+            }
+            finally
+            {
+                _window.Dispose();
+            }
         }
 
-        private void OnInitialize()
+        public void Stop() => OnClose(true);
+
+        private void OnLoad()
         {
             State = GameState.Loading;
 
-            ArgumentNullException.ThrowIfNull(_runtime.SceneManager.ActiveScene);
-
-            _runtime.Initialize();
+            _runtime.Initialize(_window);
 
             GameInput inputApi = new GameInput(_runtime.Input!, _runtime.LoggerFactory.CreateLogger<GameInput>());
-            GameWindow windowApi = new GameWindow(_runtime.Window, _runtime.LoggerFactory.CreateLogger<GameWindow>());
+            GameWindow windowApi = new GameWindow(_window, _runtime.LoggerFactory.CreateLogger<GameWindow>());
 
             _context = new GameContext(
                 _logger,
@@ -65,28 +71,9 @@ namespace Conduit.Engine.Core.Game
             _runtime.SceneManager.OnSceneActivated += LoadScene;
             _runtime.SceneManager.OnSceneDeactivated += UnloadScene;
 
-            LoadScene(_runtime.SceneManager.ActiveScene);
-
             State = GameState.Running;
         }
 
-        private void LoadScene(Scene scene)
-        {
-            scene.Initialize(_context!); // Silently fails if already initialized
-            scene.Activate(_context!);
-
-            _runtime.BehaviourRegistry.SetScene(scene);
-            _runtime.BehaviourDispatcher.Start();
-        }
-
-        private void UnloadScene(Scene scene)
-        {
-            scene.Deactivate(_context!);
-        }
-
-        private float _tickElapsed = 0f;
-        private float _fpsElapsed = 0f;
-        private int _frameCount = 0;
         private void OnUpdate(float deltaTime)
         {
             _runtime.BehaviourDispatcher.Update(deltaTime);
@@ -100,21 +87,15 @@ namespace Conduit.Engine.Core.Game
                 _tickElapsed -= fixedStep;
             }
 
-            _frameCount++;
-            _fpsElapsed += deltaTime;
+            CalculateFPS(deltaTime);
 
-            if (_fpsElapsed >= 1.0)
-            {
-                _context!.Window.UpdateFPS(_frameCount / _fpsElapsed);
-                _frameCount = 0;
-                _fpsElapsed = 0;
-            }
-
+            _runtime.SceneManager.ProcessQueuedTransitions();
             _context!.Input.UpdatePreviousState();
         }
 
         private void OnTick(float fixedDeltaTime)
         {
+            _runtime.Physics.Tick(fixedDeltaTime);
             _runtime.BehaviourDispatcher.Tick(fixedDeltaTime);
         }
 
@@ -127,27 +108,59 @@ namespace Conduit.Engine.Core.Game
                 _runtime.RenderPipeline.Render(activeScene);
         }
 
-        private void OnClosing()
+        private void OnClose(bool stopped)
         {
+            if (State != GameState.Running) 
+                throw new InvalidOperationException("Game must be in 'Running' state when closing/stopping");
+
+            if (stopped)
+                _window.Close();
+
+            State = GameState.Stopped;
             Dispose();
         }
 
-        private void OnResize(Vector2D<int> newSize)
-        {
+        private void OnResize(Vector2Int newSize) { }
 
+        private void CalculateFPS(float dt)
+        {
+            _frameCount++;
+            _fpsElapsed += dt;
+
+            if (_fpsElapsed >= 1.0)
+            {
+                _context!.Window.UpdateFPS(_frameCount / _fpsElapsed);
+                _frameCount = 0;
+                _fpsElapsed = 0;
+            }
+        }
+
+        private void LoadScene(Scene scene)
+        {
+            scene.Initialize(_context!); // Silently fails if already initialized
+            scene.Activate(_context!);
+
+            _runtime.BehaviourRegistry.CollectBehaviours(scene.GetComponentsOfDerivedTypeInEntities<Behaviour>());
+            _runtime.Physics.CollectRigidbodies(scene.GetComponentsOfTypeInEntities<Rigidbody>());
+
+            _runtime.BehaviourDispatcher.Start();
+        }
+
+        private void UnloadScene(Scene scene)
+        {
+            scene.Deactivate(_context!);
         }
 
         public void Dispose()
         {
-            if (State == GameState.Disposed) 
-                throw new InvalidOperationException("Game already disposed");
-
-            State = GameState.Disposed;
+            ObjectDisposedException.ThrowIf(State == GameState.Disposed, this);
 
             _context?.Input.Dispose();
             _context?.Window.Dispose();
 
             _runtime.Dispose();
+
+            State = GameState.Disposed;
         }
     }
 

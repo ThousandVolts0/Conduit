@@ -18,20 +18,20 @@ namespace Conduit.Engine.Core
         
         public void Start()
         {
-            for (int i = _registry.StartMethods.Count - 1; i >= 0; i--) // Reverse for loop to not crash when switching scenes
-                _registry.StartMethods[i].Invoke();
+            foreach (var startMethod in _registry.StartMethods)
+                startMethod.Invoke();
         }
 
         public void Update(float dt)
         {
-            for (int i = _registry.UpdateMethods.Count - 1; i >= 0; i--) // Reverse for loop to not crash when switching scenes
-                _registry.UpdateMethods[i].Invoke(dt);
+            foreach (var updateMethod in _registry.UpdateMethods)
+                updateMethod.Invoke(dt);
         }
 
         public void Tick(float fixedDt)
         {
-            for (int i = _registry.TickMethods.Count - 1; i >= 0; i--) // Reverse for loop to not crash when switching scenes
-                _registry.TickMethods[i].Invoke(fixedDt);
+            foreach (var tickMethod in _registry.TickMethods)
+                tickMethod.Invoke(fixedDt);
         }
     }
 }

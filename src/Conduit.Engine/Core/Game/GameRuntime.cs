@@ -1,5 +1,6 @@
 ﻿using Conduit.Engine.Content;
 using Conduit.Engine.Graphics;
+using Conduit.Engine.Physics;
 using Conduit.Engine.Rendering;
 using Microsoft.Extensions.Logging;
 using Silk.NET.Input;
@@ -12,7 +13,6 @@ namespace Conduit.Engine.Core.Game
 {
     internal class GameRuntime : IDisposable
     {
-        internal IWindow Window { get; }
         internal RenderPipeline RenderPipeline { get; }
         internal IGraphicsDevice GraphicsDevice { get; }
         internal ILoggerFactory LoggerFactory { get; }
@@ -20,33 +20,34 @@ namespace Conduit.Engine.Core.Game
         internal SceneManager SceneManager { get; }
         internal BehaviourDispatcher BehaviourDispatcher { get; }
         internal BehaviourRegistry BehaviourRegistry { get; }
+        internal PhysicsEngine Physics { get; }
         internal IInputContext? Input { get; private set; } = null;
 
         internal GameRuntime(
-            IWindow window,
             SceneManager scenes,
             IResourceProvider resources,
             RenderPipeline renderPipeline,
             IGraphicsDevice graphicsDevice,
             ILoggerFactory loggerFactory,
             BehaviourRegistry behaviourRegistry,
-            BehaviourDispatcher behaviourDispatcher)
+            BehaviourDispatcher behaviourDispatcher,
+            PhysicsEngine physics)
         {
             SceneManager = scenes;
             Resources = resources;
-            Window = window;
             RenderPipeline = renderPipeline;
             GraphicsDevice = graphicsDevice;
             LoggerFactory = loggerFactory;
             BehaviourRegistry = behaviourRegistry;
             BehaviourDispatcher = behaviourDispatcher;
+            Physics = physics;
         }
 
-        public void Initialize()
+        public void Initialize(IWindow window)
         {
-            Input = Window.CreateInput();
+            Input = window.CreateInput();
 
-            GraphicsDevice.Initialize(Window);
+            GraphicsDevice.Initialize(window);
             GraphicsDevice.SetClearColor(System.Drawing.Color.CornflowerBlue);
 
             Resources.InitializeDefaults();
@@ -54,13 +55,13 @@ namespace Conduit.Engine.Core.Game
 
         public void Dispose()
         {
-            LoggerFactory.Dispose();
-
             Resources.Dispose();
             GraphicsDevice.Dispose();
 
             SceneManager.Dispose();
             Input?.Dispose();
+
+            LoggerFactory.Dispose();
         }
     }
 }

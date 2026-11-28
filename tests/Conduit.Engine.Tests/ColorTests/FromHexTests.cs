@@ -2,9 +2,9 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace Conduit.Engine.Components
+namespace Conduit.Engine.Tests.ColorTests
 {
-    public sealed class Collider : Component
+    public class FromHexTests
     {
     }
 }

@@ -17,39 +17,38 @@ namespace Conduit.Engine.Core
         public IReadOnlyList<Action<float>> UpdateMethods => _updateMethods;
         public IReadOnlyList<Action<float>> TickMethods => _tickMethods;
 
-        public void SetScene(Scene scene)
+        public void CollectBehaviours(IReadOnlyList<Behaviour> behaviours)
         {
             // Clear previously registered methods
             _startMethods.Clear();
             _updateMethods.Clear();
             _tickMethods.Clear();
 
-            var behaviours = scene.GetComponentsOfDerivedTypeInEntities<Behaviour>();
-
             foreach (Behaviour behaviour in behaviours)
-                Register(behaviour);
+                Load(behaviour);
         }
         
-        private void Register(Behaviour behaviour)
+        private void Load(Behaviour behaviour)
         {
-            MethodInfo[] methods = behaviour.GetType().GetMethods();
+            BindingFlags flags = BindingFlags.Public 
+                | BindingFlags.NonPublic 
+                | BindingFlags.Instance;
 
-            MethodInfo[] startMethods = methods.Where(m => 
-                HasAttribute<OnStartAttribute>(m) && 
-                HasNoParameters(m) && 
-                IsNotStatic(m))
+            MethodInfo[] methods = behaviour.GetType().GetMethods(flags);
+
+            MethodInfo[] startMethods = methods.Where(m =>
+                HasAttribute<OnStartAttribute>(m) &&
+                HasNoParameters(m))
                 .ToArray();
 
             MethodInfo[] updateMethods = methods.Where(m =>
                 HasAttribute<OnUpdateAttribute>(m) &&
-                HasSingleParameterOfType<float>(m) &&
-                IsNotStatic(m))
+                HasSingleParameterOfType<float>(m))
                 .ToArray();
 
             MethodInfo[] tickMethods = methods.Where(m =>
                 HasAttribute<OnTickAttribute>(m) &&
-                HasSingleParameterOfType<float>(m) &&
-                IsNotStatic(m))
+                HasSingleParameterOfType<float>(m))
                 .ToArray();
 
             foreach (MethodInfo method in startMethods)
@@ -67,8 +66,6 @@ namespace Conduit.Engine.Core
             ParameterInfo[] parameters = method.GetParameters();
             return parameters.Length == 1 && parameters[0].ParameterType == typeof(T);
         }
-
-        private bool IsNotStatic(MethodInfo method) => !method.IsStatic;
 
         private bool HasNoParameters(MethodInfo method) => method.GetParameters().Length == 0;
 

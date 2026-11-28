@@ -11,7 +11,7 @@ namespace Conduit.Engine.Components
         public float NearPlane { get; set; } = 0.1f;
         public float FarPlane { get; set; } = 100.0f;
 
-        public NormalizedViewport ViewRectangle { get; set; } = NormalizedViewport.FullScreen;
+        public NormalizedViewport ViewRectangle { get; set; } = NormalizedViewport.Fullscreen;
 
         internal Matrix4x4 GetProjectionMatrix(Vector2Int windowSize)
         {
